@@ -42,6 +42,61 @@ const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
 const clearButton = document.querySelector('#clear-chat')
 
+const STORAGE_KEY = 'mosaed_ai_chat_history'
+
+let history = []
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+  if (Array.isArray(saved)) history = saved
+} catch {
+  history = []
+}
+
+function saveHistory() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(history))
+}
+
+function renderHistory() {
+  messages.replaceChildren()
+
+  if (history.length === 0) {
+    messages.textContent = 'أهلاً بك! كيف أستطيع مساعدتك؟'
+    return
+  }
+
+  history.forEach(item => {
+    const box = document.createElement('div')
+    const text = document.createElement('p')
+    text.textContent = item.role === 'user'
+      ? '👤 أنت: ' + item.text
+      : '🤖 مساعد AI: ' + item.text
+
+    box.appendChild(text)
+
+    if (item.role === 'assistant') {
+      const copyButton = document.createElement('button')
+      copyButton.type = 'button'
+      copyButton.textContent = '📋 نسخ الإجابة'
+
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(item.text)
+          copyButton.textContent = '✓ تم النسخ'
+        } catch {
+          copyButton.textContent = 'تعذر النسخ'
+        }
+      })
+
+      box.appendChild(copyButton)
+    }
+
+    messages.appendChild(box)
+  })
+}
+
+renderHistory()
+
 document.querySelectorAll('.service').forEach(service => {
   service.addEventListener('click', () => {
     input.value = service.dataset.prompt
@@ -50,7 +105,11 @@ document.querySelectorAll('.service').forEach(service => {
 })
 
 clearButton.addEventListener('click', () => {
-  messages.textContent = 'بدأنا محادثة جديدة! كيف أستطيع مساعدتك؟'
+  if (sendButton.disabled) return
+
+  history = []
+  saveHistory()
+  renderHistory()
 })
 
 form.addEventListener('submit', async (e) => {
@@ -59,20 +118,21 @@ form.addEventListener('submit', async (e) => {
   const question = input.value.trim()
   if (!question || sendButton.disabled) return
 
-  const userMessage = document.createElement('p')
-  userMessage.textContent = '👤 أنت: ' + question
-  messages.appendChild(userMessage)
+  history.push({
+    role: 'user',
+    text: question
+  })
+
+  saveHistory()
+  renderHistory()
 
   input.value = ''
   sendButton.disabled = true
   sendButton.textContent = 'جارٍ التفكير...'
 
-  const answerBox = document.createElement('div')
-  const answerText = document.createElement('p')
-  answerText.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
-
-  answerBox.appendChild(answerText)
-  messages.appendChild(answerBox)
+  const loading = document.createElement('p')
+  loading.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
+  messages.appendChild(loading)
 
   try {
     const response = await fetch('/api/chat', {
@@ -90,27 +150,23 @@ form.addEventListener('submit', async (e) => {
     }
 
     const answer = data.reply || 'لم يصل رد.'
-    answerText.textContent = '🤖 مساعد AI: ' + answer
 
-    if (data.reply) {
-      const copyButton = document.createElement('button')
-      copyButton.type = 'button'
-      copyButton.textContent = '📋 نسخ الإجابة'
+    history.push({
+      role: 'assistant',
+      text: answer
+    })
 
-      copyButton.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(answer)
-          copyButton.textContent = '✓ تم النسخ'
-        } catch {
-          copyButton.textContent = 'تعذر النسخ'
-        }
-      })
-
-      answerBox.appendChild(copyButton)
-    }
+    saveHistory()
+    renderHistory()
 
   } catch (error) {
-    answerText.textContent = '⚠️ ' + error.message
+    history.push({
+      role: 'assistant',
+      text: '⚠️ ' + error.message
+    })
+
+    saveHistory()
+    renderHistory()
 
   } finally {
     sendButton.disabled = false
