@@ -67,13 +67,21 @@ app.innerHTML = `
         <div id="messages"></div>
 
         <form id="chat-form">
-          <input id="question"
-            placeholder="اكتب سؤالك هنا..." required>
-          <button id="send-button" type="submit">
-            إرسال
-          </button>
-        </form>
 
+  <input
+    id="file-input"
+    type="file"
+    accept=".pdf,.doc,.docx,.txt"
+  >
+
+  <input id="question"
+    placeholder="اكتب سؤالك هنا..." required>
+
+  <button id="send-button" type="submit">
+    إرسال
+  </button>
+
+</form>
       </section>
     </section>
   </main>
@@ -95,6 +103,7 @@ const logoutButton = document.querySelector('#logout-button')
 const userEmail = document.querySelector('#user-email')
 
 const input = document.querySelector('#question')
+const fileInput = document.querySelector('#file-input')
 const messages = document.querySelector('#messages')
 const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
