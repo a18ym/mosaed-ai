@@ -1,10 +1,7 @@
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.AI) {
-      return Response.json(
-        { error: "خدمة الذكاء الاصطناعي غير مربوطة." },
-        { status: 500 }
-      );
+      throw new Error("خدمة الذكاء الاصطناعي غير مربوطة.");
     }
 
     const { message } = await request.json();
@@ -39,7 +36,7 @@ export async function onRequestPost({ request, env }) {
 
   } catch (error) {
     return Response.json(
-      { error: String(error?.message || error) }
+      { error: String(error?.message || error) },
       { status: 500 }
     );
   }
