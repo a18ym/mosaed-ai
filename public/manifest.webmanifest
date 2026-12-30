@@ -1,0 +1,12 @@
+
+{
+  "name": "Mosaed AI",
+  "short_name": "Mosaed AI",
+  "description": "مساعدك الذكي للدراسة والبحوث",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef4fb",
+  "theme_color": "#102d50"
+}
