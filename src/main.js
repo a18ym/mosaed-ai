@@ -141,7 +141,10 @@ function saveLocal() {
 }
 
 async function saveCloud(chat) {
-  if (!currentUser) return
+  if (!currentUser) {
+    authMessage.textContent = 'لا يوجد مستخدم مسجل الدخول.'
+    return
+  }
 
   const { error } = await supabase
     .from('conversations')
@@ -154,7 +157,11 @@ async function saveCloud(chat) {
     })
 
   if (error) {
-    console.error('Cloud save error:', error.message)
+    authMessage.textContent =
+      'خطأ حفظ المحادثة: ' + error.message
+    console.error('Cloud save error:', error)
+  } else {
+    authMessage.textContent = 'تم حفظ المحادثة بنجاح.'
   }
 }
 
