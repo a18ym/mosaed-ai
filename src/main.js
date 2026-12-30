@@ -12,10 +12,22 @@ app.innerHTML = `
 
     <section class="services">
       <h2>ماذا تريد أن تفعل اليوم؟</h2>
-      <div class="service">📚 كتابة البحوث</div>
-      <div class="service">🌐 الترجمة</div>
-      <div class="service">📝 تلخيص النصوص</div>
-      <div class="service">🎓 شرح الدروس</div>
+
+      <div class="service" data-prompt="ساعدني في كتابة بحث أكاديمي متكامل عن: ">
+        📚 كتابة البحوث
+      </div>
+
+      <div class="service" data-prompt="ترجم النص التالي إلى اللغة العربية مع الحفاظ على المعنى: ">
+        🌐 الترجمة
+      </div>
+
+      <div class="service" data-prompt="لخص النص التالي بشكل واضح ومنظم: ">
+        📝 تلخيص النصوص
+      </div>
+
+      <div class="service" data-prompt="اشرح لي هذا الموضوع شرحاً مفصلاً ومبسطاً: ">
+        🎓 شرح الدروس
+      </div>
     </section>
 
     <section class="chat">
@@ -26,23 +38,26 @@ app.innerHTML = `
       </div>
 
       <form id="chat-form">
-        <input
-          id="question"
-          placeholder="اكتب سؤالك هنا..."
-          required
-        >
-        <button id="send-button" type="submit">
-          إرسال
-        </button>
+        <input id="question" placeholder="اكتب سؤالك هنا..." required>
+        <button id="send-button" type="submit">إرسال</button>
       </form>
     </section>
   </main>
 `
 
-const form = document.querySelector('#chat-form')
 const input = document.querySelector('#question')
 const messages = document.querySelector('#messages')
+const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
+
+document.querySelectorAll('.service').forEach(service => {
+  service.style.cursor = 'pointer'
+
+  service.addEventListener('click', () => {
+    input.value = service.dataset.prompt
+    input.focus()
+  })
+})
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault()
@@ -68,9 +83,7 @@ form.addEventListener('submit', async (e) => {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        message: question
-      })
+      body: JSON.stringify({ message: question })
     })
 
     const data = await response.json()
@@ -79,12 +92,10 @@ form.addEventListener('submit', async (e) => {
       throw new Error(data.error || 'حدث خطأ أثناء الطلب.')
     }
 
-    loading.textContent =
-      '🤖 مساعد AI: ' + (data.reply || 'لم يصل رد.')
+    loading.textContent = '🤖 مساعد AI: ' + (data.reply || 'لم يصل رد.')
 
   } catch (error) {
-    loading.textContent =
-      '⚠️ ' + (error.message || 'تعذر الاتصال.')
+    loading.textContent = '⚠️ ' + error.message
 
   } finally {
     sendButton.disabled = false
