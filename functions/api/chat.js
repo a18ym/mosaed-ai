@@ -39,7 +39,7 @@ export async function onRequestPost({ request, env }) {
 
   } catch (error) {
     return Response.json(
-      { error: "حدث خطأ أثناء معالجة طلبك." },
+      { error: String(error?.message || error) }
       { status: 500 }
     );
   }
