@@ -87,6 +87,10 @@ const passwordInput = document.querySelector('#password')
 const loginButton = document.querySelector('#login-button')
 const signupButton = document.querySelector('#signup-button')
 const authMessage = document.querySelector('#auth-message')
+const saveMessage = document.createElement('p')
+saveMessage.id = 'save-message'
+saveMessage.style.color = 'green'
+document.querySelector('#workspace').prepend(saveMessage)
 const logoutButton = document.querySelector('#logout-button')
 const userEmail = document.querySelector('#user-email')
 
