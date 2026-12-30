@@ -21,12 +21,13 @@ app.innerHTML = `
     <section class="chat">
       <div class="chat-header">
         <h2>المحادثة الذكية</h2>
-        <button id="clear-chat" type="button">مسح المحادثة</button>
+        <button id="new-chat" type="button">＋ محادثة جديدة</button>
       </div>
 
-      <div id="messages">
-        أهلاً بك! كيف أستطيع مساعدتك؟
-      </div>
+      <h3>📂 سجل المحادثات</h3>
+      <div id="history-list"></div>
+
+      <div id="messages"></div>
 
       <form id="chat-form">
         <input id="question" placeholder="اكتب سؤالك هنا..." required>
@@ -40,39 +41,82 @@ const input = document.querySelector('#question')
 const messages = document.querySelector('#messages')
 const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
-const clearButton = document.querySelector('#clear-chat')
+const newChatButton = document.querySelector('#new-chat')
+const historyList = document.querySelector('#history-list')
 
-const STORAGE_KEY = 'mosaed_ai_chat_history'
+const STORAGE_KEY = 'mosaed_ai_conversations'
+const OLD_KEY = 'mosaed_ai_chat_history'
 
-let history = []
+let conversations = []
 
 try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-  if (Array.isArray(saved)) history = saved
+  conversations = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+  if (!Array.isArray(conversations)) conversations = []
 } catch {
-  history = []
+  conversations = []
 }
 
-function saveHistory() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(history))
+// نقل المحادثات القديمة إن وجدت
+if (conversations.length === 0) {
+  try {
+    const oldHistory = JSON.parse(localStorage.getItem(OLD_KEY) || '[]')
+
+    if (Array.isArray(oldHistory) && oldHistory.length) {
+      conversations.push({
+        id: Date.now().toString(),
+        title: 'محادثتي السابقة',
+        messages: oldHistory,
+        updatedAt: Date.now()
+      })
+    }
+  } catch {
+    // لا توجد محادثات قديمة قابلة للنقل
+  }
 }
 
-function renderHistory() {
+let activeId = conversations[0]?.id || null
+
+function saveAll() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations))
+}
+
+function activeConversation() {
+  return conversations.find(chat => chat.id === activeId)
+}
+
+function createConversation() {
+  const chat = {
+    id: Date.now().toString() + Math.random().toString(36).slice(2),
+    title: 'محادثة جديدة',
+    messages: [],
+    updatedAt: Date.now()
+  }
+
+  conversations.unshift(chat)
+  activeId = chat.id
+  saveAll()
+  renderAll()
+  input.focus()
+}
+
+function renderMessages() {
   messages.replaceChildren()
 
-  if (history.length === 0) {
+  const chat = activeConversation()
+
+  if (!chat || chat.messages.length === 0) {
     messages.textContent = 'أهلاً بك! كيف أستطيع مساعدتك؟'
     return
   }
 
-  history.forEach(item => {
+  chat.messages.forEach(item => {
     const box = document.createElement('div')
-    const text = document.createElement('p')
-    text.textContent = item.role === 'user'
-      ? '👤 أنت: ' + item.text
-      : '🤖 مساعد AI: ' + item.text
+    const paragraph = document.createElement('p')
 
-    box.appendChild(text)
+    paragraph.textContent =
+      (item.role === 'user' ? '👤 أنت: ' : '🤖 مساعد AI: ') + item.text
+
+    box.appendChild(paragraph)
 
     if (item.role === 'assistant') {
       const copyButton = document.createElement('button')
@@ -95,7 +139,60 @@ function renderHistory() {
   })
 }
 
-renderHistory()
+function renderHistory() {
+  historyList.replaceChildren()
+
+  if (conversations.length === 0) {
+    historyList.textContent = 'لا توجد محادثات سابقة.'
+    return
+  }
+
+  conversations.forEach(chat => {
+    const row = document.createElement('div')
+    row.className = 'history-item'
+
+    const openButton = document.createElement('button')
+    openButton.type = 'button'
+    openButton.textContent = chat.title
+    openButton.disabled = chat.id === activeId
+
+    openButton.addEventListener('click', () => {
+      activeId = chat.id
+      renderAll()
+    })
+
+    const deleteButton = document.createElement('button')
+    deleteButton.type = 'button'
+    deleteButton.textContent = '🗑️'
+
+    deleteButton.addEventListener('click', () => {
+      conversations = conversations.filter(item => item.id !== chat.id)
+
+      if (activeId === chat.id) {
+        activeId = conversations[0]?.id || null
+      }
+
+      saveAll()
+      renderAll()
+    })
+
+    row.append(openButton, deleteButton)
+    historyList.appendChild(row)
+  })
+}
+
+function renderAll() {
+  renderHistory()
+  renderMessages()
+}
+
+saveAll()
+renderAll()
+
+newChatButton.addEventListener('click', () => {
+  if (sendButton.disabled) return
+  createConversation()
+})
 
 document.querySelectorAll('.service').forEach(service => {
   service.addEventListener('click', () => {
@@ -104,27 +201,30 @@ document.querySelectorAll('.service').forEach(service => {
   })
 })
 
-clearButton.addEventListener('click', () => {
-  if (sendButton.disabled) return
-
-  history = []
-  saveHistory()
-  renderHistory()
-})
-
-form.addEventListener('submit', async (e) => {
+form.addEventListener('submit', async e => {
   e.preventDefault()
 
   const question = input.value.trim()
   if (!question || sendButton.disabled) return
 
-  history.push({
+  if (!activeConversation()) {
+    createConversation()
+  }
+
+  const chat = activeConversation()
+
+  chat.messages.push({
     role: 'user',
     text: question
   })
 
-  saveHistory()
-  renderHistory()
+  if (chat.title === 'محادثة جديدة') {
+    chat.title = question.slice(0, 35)
+  }
+
+  chat.updatedAt = Date.now()
+  saveAll()
+  renderAll()
 
   input.value = ''
   sendButton.disabled = true
@@ -149,26 +249,21 @@ form.addEventListener('submit', async (e) => {
       throw new Error(data.error || 'حدث خطأ أثناء الطلب.')
     }
 
-    const answer = data.reply || 'لم يصل رد.'
-
-    history.push({
+    chat.messages.push({
       role: 'assistant',
-      text: answer
+      text: data.reply || 'لم يصل رد.'
     })
 
-    saveHistory()
-    renderHistory()
-
   } catch (error) {
-    history.push({
+    chat.messages.push({
       role: 'assistant',
       text: '⚠️ ' + error.message
     })
 
-    saveHistory()
-    renderHistory()
-
   } finally {
+    chat.updatedAt = Date.now()
+    saveAll()
+    renderAll()
     sendButton.disabled = false
     sendButton.textContent = 'إرسال'
   }
