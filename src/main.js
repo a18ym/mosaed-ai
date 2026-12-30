@@ -20,34 +20,74 @@ app.innerHTML = `
 
     <section class="chat">
       <h2>المحادثة الذكية</h2>
-      <div id="messages">مرحباً بك! كيف أستطيع مساعدتك؟</div>
+
+      <div id="messages">
+        أهلاً بك! كيف أستطيع مساعدتك؟
+      </div>
+
       <form id="chat-form">
-        <input id="question" placeholder="اكتب سؤالك هنا..." required>
-        <button type="submit">إرسال</button>
+        <input
+          id="question"
+          placeholder="اكتب سؤالك هنا..."
+          required
+        >
+        <button id="send-button" type="submit">
+          إرسال
+        </button>
       </form>
     </section>
   </main>
 `
 
-document.querySelector('#chat-form').addEventListener('submit', async (e) => {
+const form = document.querySelector('#chat-form')
+const input = document.querySelector('#question')
+const messages = document.querySelector('#messages')
+const sendButton = document.querySelector('#send-button')
+
+form.addEventListener('submit', async (e) => {
   e.preventDefault()
-  const input = document.querySelector('#question')
-  const messages = document.querySelector('#messages')
+
   const question = input.value.trim()
   if (!question) return
 
-  messages.textContent = 'جارٍ إرسال سؤالك...'
+  const userMessage = document.createElement('p')
+  userMessage.textContent = '👤 أنت: ' + question
+  messages.appendChild(userMessage)
+
   input.value = ''
+  sendButton.disabled = true
+  sendButton.textContent = 'جارٍ التفكير...'
+
+  const loading = document.createElement('p')
+  loading.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
+  messages.appendChild(loading)
 
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: question })
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: question
+      })
     })
+
     const data = await response.json()
-    messages.textContent = data.reply || data.error || 'لم يصل رد.'
-  } catch {
-    messages.textContent = 'تعذر الاتصال. حاول مرة أخرى.'
+
+    if (!response.ok) {
+      throw new Error(data.error || 'حدث خطأ أثناء الطلب.')
+    }
+
+    loading.textContent =
+      '🤖 مساعد AI: ' + (data.reply || 'لم يصل رد.')
+
+  } catch (error) {
+    loading.textContent =
+      '⚠️ ' + (error.message || 'تعذر الاتصال.')
+
+  } finally {
+    sendButton.disabled = false
+    sendButton.textContent = 'إرسال'
   }
 })
