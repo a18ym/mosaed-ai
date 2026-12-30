@@ -146,7 +146,7 @@ function saveLocal() {
 
 async function saveCloud(chat) {
   if (!currentUser) {
-    authMessage.textContent = 'لا يوجد مستخدم مسجل الدخول.'
+    saveMessage.textContent = 'لا يوجد مستخدم مسجل الدخول.'
     return
   }
 
@@ -161,11 +161,11 @@ async function saveCloud(chat) {
     })
 
   if (error) {
-    authMessage.textContent =
+    saveMessage.textContent =
       'خطأ حفظ المحادثة: ' + error.message
     console.error('Cloud save error:', error)
   } else {
-    authMessage.textContent = 'تم حفظ المحادثة بنجاح.'
+    saveMessage.textContent = 'تم حفظ المحادثة بنجاح.'
   }
 }
 
