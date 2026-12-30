@@ -12,26 +12,14 @@ app.innerHTML = `
 
     <section class="services">
       <h2>ماذا تريد أن تفعل اليوم؟</h2>
-
-      <div class="service" data-prompt="ساعدني في كتابة بحث أكاديمي عن: ">
-        📚 كتابة البحوث
-      </div>
-
-      <div class="service" data-prompt="ترجم النص التالي إلى العربية: ">
-        🌐 الترجمة
-      </div>
-
-      <div class="service" data-prompt="لخص النص التالي بشكل واضح: ">
-        📝 تلخيص النصوص
-      </div>
-
-      <div class="service" data-prompt="اشرح لي هذا الموضوع بالتفصيل: ">
-        🎓 شرح الدروس
-      </div>
+      <div class="service" data-prompt="ساعدني في كتابة بحث أكاديمي عن: ">📚 كتابة البحوث</div>
+      <div class="service" data-prompt="ترجم النص التالي إلى العربية: ">🌐 الترجمة</div>
+      <div class="service" data-prompt="لخص النص التالي بشكل واضح: ">📝 تلخيص النصوص</div>
+      <div class="service" data-prompt="اشرح لي هذا الموضوع بالتفصيل: ">🎓 شرح الدروس</div>
     </section>
 
     <section class="chat">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="chat-header">
         <h2>المحادثة الذكية</h2>
         <button id="clear-chat" type="button">مسح المحادثة</button>
       </div>
@@ -55,8 +43,6 @@ const sendButton = document.querySelector('#send-button')
 const clearButton = document.querySelector('#clear-chat')
 
 document.querySelectorAll('.service').forEach(service => {
-  service.style.cursor = 'pointer'
-
   service.addEventListener('click', () => {
     input.value = service.dataset.prompt
     input.focus()
@@ -71,7 +57,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault()
 
   const question = input.value.trim()
-  if (!question) return
+  if (!question || sendButton.disabled) return
 
   const userMessage = document.createElement('p')
   userMessage.textContent = '👤 أنت: ' + question
@@ -81,9 +67,12 @@ form.addEventListener('submit', async (e) => {
   sendButton.disabled = true
   sendButton.textContent = 'جارٍ التفكير...'
 
-  const loading = document.createElement('p')
-  loading.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
-  messages.appendChild(loading)
+  const answerBox = document.createElement('div')
+  const answerText = document.createElement('p')
+  answerText.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
+
+  answerBox.appendChild(answerText)
+  messages.appendChild(answerBox)
 
   try {
     const response = await fetch('/api/chat', {
@@ -100,10 +89,28 @@ form.addEventListener('submit', async (e) => {
       throw new Error(data.error || 'حدث خطأ أثناء الطلب.')
     }
 
-    loading.textContent = '🤖 مساعد AI: ' + (data.reply || 'لم يصل رد.')
+    const answer = data.reply || 'لم يصل رد.'
+    answerText.textContent = '🤖 مساعد AI: ' + answer
+
+    if (data.reply) {
+      const copyButton = document.createElement('button')
+      copyButton.type = 'button'
+      copyButton.textContent = '📋 نسخ الإجابة'
+
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(answer)
+          copyButton.textContent = '✓ تم النسخ'
+        } catch {
+          copyButton.textContent = 'تعذر النسخ'
+        }
+      })
+
+      answerBox.appendChild(copyButton)
+    }
 
   } catch (error) {
-    loading.textContent = '⚠️ ' + error.message
+    answerText.textContent = '⚠️ ' + error.message
 
   } finally {
     sendButton.disabled = false
