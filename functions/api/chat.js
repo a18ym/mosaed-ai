@@ -1,59 +1,46 @@
-
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.OPENAI_API_KEY) {
+    if (!env.AI) {
       return Response.json(
-        { error: "مفتاح الذكاء الاصطناعي غير مضاف بعد." },
+        { error: "خدمة الذكاء الاصطناعي غير مربوطة." },
         { status: 500 }
-      )
+      );
     }
 
-    const { message } = await request.json()
+    const { message } = await request.json();
 
     if (!message || typeof message !== "string") {
       return Response.json(
         { error: "يرجى كتابة سؤالك." },
         { status: 400 }
-      )
+      );
     }
 
-    const response = await fetch(
-      "https://api.openai.com/v1/chat/completions",
+    const result = await env.AI.run(
+      "@cf/meta/llama-3.1-8b-instruct",
       {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${env.OPENAI_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: env.OPENAI_MODEL || "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content: "أنت مساعد أكاديمي متخصص في الدراسة والبحوث. أجب باللغة العربية بوضوح، وساعد في الشرح والتلخيص والترجمة."
-            },
-            { role: "user", content: message }
-          ]
-        })
+        messages: [
+          {
+            role: "system",
+            content: "أنت مساعد أكاديمي متخصص بالدراسة والبحوث. أجب باللغة العربية بوضوح، وساعد في الشرح والتلخيص والترجمة."
+          },
+          {
+            role: "user",
+            content: message
+          }
+        ],
+        max_tokens: 1024
       }
-    )
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      return Response.json(
-        { error: "تعذر الحصول على إجابة من خدمة الذكاء الاصطناعي." },
-        { status: response.status }
-      )
-    }
+    );
 
     return Response.json({
-      reply: data.choices?.[0]?.message?.content || "لم يصل رد."
-    })
-  } catch {
+      reply: result.response || "لم يصل رد."
+    });
+
+  } catch (error) {
     return Response.json(
       { error: "حدث خطأ أثناء معالجة طلبك." },
       { status: 500 }
-    )
+    );
   }
 }
