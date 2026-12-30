@@ -13,25 +13,28 @@ app.innerHTML = `
     <section class="services">
       <h2>ماذا تريد أن تفعل اليوم؟</h2>
 
-      <div class="service" data-prompt="ساعدني في كتابة بحث أكاديمي متكامل عن: ">
+      <div class="service" data-prompt="ساعدني في كتابة بحث أكاديمي عن: ">
         📚 كتابة البحوث
       </div>
 
-      <div class="service" data-prompt="ترجم النص التالي إلى اللغة العربية مع الحفاظ على المعنى: ">
+      <div class="service" data-prompt="ترجم النص التالي إلى العربية: ">
         🌐 الترجمة
       </div>
 
-      <div class="service" data-prompt="لخص النص التالي بشكل واضح ومنظم: ">
+      <div class="service" data-prompt="لخص النص التالي بشكل واضح: ">
         📝 تلخيص النصوص
       </div>
 
-      <div class="service" data-prompt="اشرح لي هذا الموضوع شرحاً مفصلاً ومبسطاً: ">
+      <div class="service" data-prompt="اشرح لي هذا الموضوع بالتفصيل: ">
         🎓 شرح الدروس
       </div>
     </section>
 
     <section class="chat">
-      <h2>المحادثة الذكية</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>المحادثة الذكية</h2>
+        <button id="clear-chat" type="button">مسح المحادثة</button>
+      </div>
 
       <div id="messages">
         أهلاً بك! كيف أستطيع مساعدتك؟
@@ -49,6 +52,7 @@ const input = document.querySelector('#question')
 const messages = document.querySelector('#messages')
 const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
+const clearButton = document.querySelector('#clear-chat')
 
 document.querySelectorAll('.service').forEach(service => {
   service.style.cursor = 'pointer'
@@ -57,6 +61,10 @@ document.querySelectorAll('.service').forEach(service => {
     input.value = service.dataset.prompt
     input.focus()
   })
+})
+
+clearButton.addEventListener('click', () => {
+  messages.textContent = 'بدأنا محادثة جديدة! كيف أستطيع مساعدتك؟'
 })
 
 form.addEventListener('submit', async (e) => {
