@@ -1,7 +1,7 @@
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.AI) {
-      throw new Error("خدمة الذكاء الاصطناعي غير مربوطة.");
+      throw new Error("ربط الذكاء الاصطناعي AI غير موجود.");
     }
 
     const { message } = await request.json();
@@ -26,17 +26,33 @@ export async function onRequestPost({ request, env }) {
             content: message
           }
         ],
-        max_tokens: 1024
+        max_completion_tokens: 1024,
+        chat_template_kwargs: {
+          enable_thinking: false
+        }
       }
     );
 
+    const answer =
+      result?.choices?.[0]?.message?.content ||
+      result?.response ||
+      result?.result?.choices?.[0]?.message?.content;
+
+    if (!answer) {
+      return Response.json({
+        error: "شكل الاستجابة غير متوقع: " + JSON.stringify(result)
+      }, { status: 500 });
+    }
+
     return Response.json({
-      reply: result.response || "لم يصل رد."
+      reply: answer
     });
 
   } catch (error) {
     return Response.json(
-      { error: String(error?.message || error) },
+      {
+        error: String(error?.message || error)
+      },
       { status: 500 }
     );
   }
