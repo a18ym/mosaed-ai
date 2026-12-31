@@ -10,7 +10,9 @@ import {
   Paragraph,
   TextRun,
   AlignmentType,
-  PageBreak
+  Footer,
+  PageNumber,
+  SectionType
 } from 'docx'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
@@ -205,7 +207,6 @@ let conversations = []
 let activeId = null
 let currentUser = null
 
-// بيانات الغلاف التي ستربط بالبحث القادم
 let pendingCoverData = null
 
 // حفظ المحادثات محلياً
@@ -438,7 +439,7 @@ function escapeHTML(text) {
     .replace(/'/g, '&#039;')
 }
 
-// إنشاء عناصر غلاف PDF
+// إنشاء غلاف PDF
 function createPDFCover(cover) {
   if (!cover) return ''
 
@@ -452,17 +453,15 @@ function createPDFCover(cover) {
       </div>
 
       <div class="cover-main">
-        <p class="cover-type">${escapeHTML(cover.type)} أكاديمي</p>
         <h1>${escapeHTML(cover.title)}</h1>
       </div>
 
       <div class="cover-details">
-        <p><strong>إعداد الطالب:</strong> ${escapeHTML(cover.student)}</p>
-        <p><strong>إشراف:</strong> ${escapeHTML(cover.supervisor)}</p>
+        <p>اسم الطالب: ${escapeHTML(cover.student)}</p>
+        <p>اسم المشرف: ${escapeHTML(cover.supervisor)}</p>
       </div>
 
       <div class="cover-year">
-        <p>السنة الدراسية</p>
         <h3>${escapeHTML(cover.year)}</h3>
       </div>
 
@@ -470,7 +469,7 @@ function createPDFCover(cover) {
   `
 }
 
-// إنشاء ملف PDF مع الغلاف
+// إنشاء ملف PDF
 function downloadPDF(text, index, cover = null) {
   const printWindow = window.open('', '_blank')
 
@@ -489,6 +488,7 @@ function downloadPDF(text, index, cover = null) {
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
+
       <title>${escapeHTML(
         cover?.title || 'إجابة مساعد AI'
       )}</title>
@@ -497,6 +497,25 @@ function downloadPDF(text, index, cover = null) {
         @page {
           size: A4;
           margin: 20mm;
+        }
+
+        @page cover {
+          size: A4;
+          margin: 0;
+          counter-reset: page 0;
+        }
+
+        @page content {
+          size: A4;
+          margin: 20mm;
+          counter-reset: page 0;
+
+          @bottom-center {
+            content: counter(page);
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            color: #172b4d;
+          }
         }
 
         body {
@@ -509,9 +528,11 @@ function downloadPDF(text, index, cover = null) {
         }
 
         .cover-page {
-          min-height: 257mm;
+          page: cover;
+          height: 297mm;
+          width: 210mm;
           box-sizing: border-box;
-          padding: 20mm 12mm;
+          padding: 25mm 20mm;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
@@ -528,16 +549,6 @@ function downloadPDF(text, index, cover = null) {
         .cover-university h3 {
           font-size: 18px;
           margin: 6px 0;
-        }
-
-        .cover-main {
-          margin: 35px 0;
-        }
-
-        .cover-type {
-          font-size: 22px;
-          font-weight: bold;
-          margin-bottom: 30px;
         }
 
         .cover-main h1 {
@@ -562,29 +573,18 @@ function downloadPDF(text, index, cover = null) {
           font-size: 18px;
         }
 
-        .cover-year h3 {
-          margin-top: 5px;
-        }
-
         .content {
+          page: content;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
           line-height: 2;
           font-size: 16px;
         }
 
-        .content h1 {
-          text-align: center;
-          margin-bottom: 30px;
-        }
-
         @media print {
           .cover-page {
             page-break-after: always;
-          }
-
-          .content {
-            padding: 0;
+            break-after: page;
           }
         }
       </style>
@@ -610,11 +610,8 @@ function downloadPDF(text, index, cover = null) {
   printWindow.document.close()
 }
 
-// إنشاء فقرات Word
-function createWordParagraph(
-  text,
-  options = {}
-) {
+// إنشاء فقرة Word
+function createWordParagraph(text, options = {}) {
   return new Paragraph({
     alignment: options.alignment || AlignmentType.RIGHT,
     spacing: {
@@ -632,14 +629,14 @@ function createWordParagraph(
   })
 }
 
-// إنشاء غلاف Word
+// إنشاء غلاف Word بالمعلومات المطلوبة فقط
 function createWordCover(cover) {
   if (!cover) return []
 
   return [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 350 },
+      spacing: { after: 300 },
       children: [
         new TextRun({
           text: cover.university,
@@ -681,21 +678,7 @@ function createWordCover(cover) {
 
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 450 },
-      children: [
-        new TextRun({
-          text: cover.type + ' أكاديمي',
-          bold: true,
-          rightToLeft: true,
-          font: 'Arial',
-          size: 34
-        })
-      ]
-    }),
-
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 900 },
+      spacing: { after: 1000 },
       children: [
         new TextRun({
           text: cover.title,
@@ -708,32 +691,18 @@ function createWordCover(cover) {
     }),
 
     createWordParagraph(
-      'إعداد الطالب: ' + cover.student,
+      'اسم الطالب: ' + cover.student,
       { size: 28, after: 350 }
     ),
 
     createWordParagraph(
-      'إشراف: ' + cover.supervisor,
+      'اسم المشرف: ' + cover.supervisor,
       { size: 28, after: 700 }
     ),
 
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 150 },
-      children: [
-        new TextRun({
-          text: 'السنة الدراسية',
-          bold: true,
-          rightToLeft: true,
-          font: 'Arial',
-          size: 28
-        })
-      ]
-    }),
-
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 300 },
       children: [
         new TextRun({
           text: cover.year,
@@ -743,16 +712,11 @@ function createWordCover(cover) {
           size: 30
         })
       ]
-    }),
-
-    // بدء محتوى البحث في صفحة جديدة
-    new Paragraph({
-      children: [new PageBreak()]
     })
   ]
 }
 
-// إنشاء ملف Word مع الغلاف
+// إنشاء ملف Word مع ترقيم يبدأ من صفحة المحتوى
 async function downloadWord(text, index, cover = null) {
   try {
     const lines = String(text).split('\n')
@@ -764,33 +728,71 @@ async function downloadWord(text, index, cover = null) {
       })
     )
 
-    const coverParagraphs = createWordCover(cover)
+    const sections = []
 
-    const doc = new Document({
-      sections: [{
+    if (cover) {
+      // القسم الأول: صفحة العنوان بدون ترقيم
+      sections.push({
         properties: {},
         children: [
-          ...coverParagraphs,
+          ...createWordCover(cover)
+        ]
+      })
 
-          ...(!cover ? [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 350 },
-              children: [
-                new TextRun({
-                  text: 'مساعد AI',
-                  bold: true,
-                  rightToLeft: true,
-                  font: 'Arial',
-                  size: 32
-                })
-              ]
-            })
-          ] : []),
+      // القسم الثاني: محتوى البحث ويبدأ الترقيم من 1
+      sections.push({
+        properties: {
+          type: SectionType.NEXT_PAGE,
+          pageNumberStart: 1
+        },
+
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({
+                    children: [PageNumber.CURRENT],
+                    font: 'Arial',
+                    size: 22
+                  })
+                ]
+              })
+            ]
+          })
+        },
+
+        children: paragraphs
+      })
+
+    } else {
+      // التصدير العادي بدون غلاف
+      sections.push({
+        properties: {},
+
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 350 },
+            children: [
+              new TextRun({
+                text: 'مساعد AI',
+                bold: true,
+                rightToLeft: true,
+                font: 'Arial',
+                size: 32
+              })
+            ]
+          }),
 
           ...paragraphs
         ]
-      }]
+      })
+    }
+
+    const doc = new Document({
+      sections
     })
 
     const blob = await Packer.toBlob(doc)
@@ -1082,7 +1084,7 @@ generateResearchButton.addEventListener('click', () => {
     !year
   ) {
     researchMessage.textContent =
-      'يرجى إكمال جميع بيانات صفحة الغلاف.'
+      'يرجى إكمال جميع بيانات صفحة العنوان.'
     return
   }
 
@@ -1099,40 +1101,29 @@ generateResearchButton.addEventListener('click', () => {
     return
   }
 
-  // حفظ بيانات الغلاف لربطها بإجابة المساعد
+  // بيانات صفحة العنوان
   pendingCoverData = {
-    type,
     title,
     university,
     college,
     department,
     student,
     supervisor,
-    year,
-    pages,
-    level
+    year
   }
 
   const researchPrompt = `
 أريد إعداد ${type} أكاديمي متكامل باللغة العربية.
 
-بيانات صفحة الغلاف:
-
-نوع العمل: ${type}
-اسم ${type}: ${title}
-اسم الجامعة: ${university}
-اسم الكلية: ${college}
-اسم القسم: ${department}
-اسم الطالب: ${student}
-اسم المشرف: ${supervisor}
-السنة الدراسية: ${year}
+عنوان ${type}: ${title}
 
 المستوى الدراسي: ${level}
 عدد الصفحات المطلوب: ${pages} صفحة تقريباً.
 
-ابدأ بصفحة غلاف مستقلة ومنظمة تتضمن جميع البيانات المذكورة أعلاه.
+مهم جداً:
+لا تنشئ صفحة غلاف ولا تكتب اسم الجامعة أو الكلية أو القسم أو الطالب أو المشرف أو السنة الدراسية في بداية المحتوى؛ سيتم إنشاء صفحة العنوان بشكل منفصل عند تصدير الملف.
 
-بعد صفحة الغلاف اكتب ${type} بأسلوب أكاديمي واضح ومنظم.
+ابدأ مباشرة بمحتوى ${type} بعد صفحة العنوان.
 
 نظم المحتوى وفق الهيكل المناسب لنوع العمل المختار:
 
@@ -1150,7 +1141,6 @@ generateResearchButton.addEventListener('click', () => {
 - اشرح الموضوع بتفصيل علمي مناسب.
 - لا تكرر الأفكار لمجرد زيادة عدد الصفحات.
 - لا تخترع أسماء كتب أو مؤلفين أو دور نشر أو أرقام صفحات أو روابط.
-- لا تضع بيانات غير موجودة في صفحة الغلاف.
 - ميّز بين المعلومات الموثقة والتحليل والاستنتاج.
 - اجعل العمل مترابطاً ومناسباً للتقديم الجامعي.
 - إذا تعذر إكمال العمل في إجابة واحدة، ابدأ بالأجزاء الأولى وحدد بوضوح أين يجب أن نكمل.
@@ -1212,7 +1202,7 @@ form.addEventListener('submit', async event => {
 
     const chat = activeConversation()
 
-    // ربط بيانات الغلاف بالرسالة الحالية
+    // ربط بيانات العنوان بالبحث الحالي
     const coverData = pendingCoverData
     pendingCoverData = null
 
