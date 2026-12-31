@@ -1035,6 +1035,9 @@ const pagesContainer = document.getElementById('pages');
 function createPages() {
   const words = fullText.split(/\\s+/);
   const pageSize = 500;
+  function createPages() {
+  const words = fullText.split(/\s+/);
+  const pageSize = 300;
   let pageNumber = 1;
 
   for (let i = 0; i < words.length; i += pageSize) {
