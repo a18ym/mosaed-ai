@@ -4,6 +4,13 @@ import { supabase } from './supabase.js'
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import mammoth from 'mammoth/mammoth.browser'
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  AlignmentType
+} from 'docx'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
 
@@ -130,7 +137,7 @@ let conversations = []
 let activeId = null
 let currentUser = null
 
-// قراءة المحادثات المحفوظة محلياً
+// حفظ المحادثات محلياً
 function readLocalConversations() {
   try {
     const saved = JSON.parse(
@@ -344,6 +351,140 @@ async function extractTextFromFile(file) {
   }
 }
 
+// تنظيف النص قبل وضعه داخل HTML
+function escapeHTML(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+}
+
+// إنشاء ملف PDF عن طريق نافذة الطباعة
+function downloadPDF(text, index) {
+  const printWindow = window.open('', '_blank')
+
+  if (!printWindow) {
+    alert('يرجى السماح بفتح النوافذ المنبثقة لتحميل PDF.')
+    return
+  }
+
+  const safeText = escapeHTML(text)
+
+  printWindow.document.open()
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>إجابة مساعد AI</title>
+      <style>
+        body {
+          direction: rtl;
+          text-align: right;
+          font-family: Arial, Tahoma, sans-serif;
+          line-height: 2;
+          padding: 35px;
+          color: #172b4d;
+          white-space: pre-wrap;
+        }
+
+        h1 {
+          text-align: center;
+          margin-bottom: 30px;
+        }
+
+        .content {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        @media print {
+          body {
+            padding: 15px;
+          }
+        }
+      </style>
+    </head>
+    <body>
+      <h1>مساعد AI</h1>
+      <div class="content">${safeText}</div>
+      <script>
+        window.onload = function() {
+          window.focus();
+          window.print();
+        };
+      <\/script>
+    </body>
+    </html>
+  `)
+
+  printWindow.document.close()
+}
+
+// إنشاء ملف Word
+async function downloadWord(text, index) {
+  try {
+    const lines = String(text).split('\n')
+
+    const paragraphs = lines.map(line =>
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [
+          new TextRun({
+            text: line || ' ',
+            rightToLeft: true,
+            font: 'Arial',
+            size: 24
+          })
+        ]
+      })
+    )
+
+    const doc = new Document({
+      sections: [{
+        properties: {},
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [
+              new TextRun({
+                text: 'مساعد AI',
+                bold: true,
+                rightToLeft: true,
+                font: 'Arial',
+                size: 32
+              })
+            ]
+          }),
+          ...paragraphs
+        ]
+      }]
+    })
+
+    const blob = await Packer.toBlob(doc)
+    const url = URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `mosaed-ai-answer-${index + 1}.docx`
+
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+
+    setTimeout(() => {
+      URL.revokeObjectURL(url)
+    }, 1000)
+
+  } catch (error) {
+    console.error('Word export error:', error)
+    alert('تعذر إنشاء ملف Word: ' + error.message)
+  }
+}
+
 // عرض الرسائل
 function renderMessages() {
   messages.replaceChildren()
@@ -355,7 +496,7 @@ function renderMessages() {
     return
   }
 
-  chat.messages.forEach(item => {
+  chat.messages.forEach((item, index) => {
     const box = document.createElement('div')
     const paragraph = document.createElement('p')
 
@@ -379,7 +520,23 @@ function renderMessages() {
         }
       })
 
-      box.appendChild(copyButton)
+      const pdfButton = document.createElement('button')
+      pdfButton.type = 'button'
+      pdfButton.textContent = '📄 تحميل PDF'
+
+      pdfButton.addEventListener('click', () => {
+        downloadPDF(item.text, index)
+      })
+
+      const wordButton = document.createElement('button')
+      wordButton.type = 'button'
+      wordButton.textContent = '📝 تحميل Word'
+
+      wordButton.addEventListener('click', () => {
+        downloadWord(item.text, index)
+      })
+
+      box.append(copyButton, pdfButton, wordButton)
     }
 
     messages.appendChild(box)
@@ -414,6 +571,8 @@ function renderHistory() {
     deleteButton.textContent = '🗑️'
 
     deleteButton.addEventListener('click', async () => {
+      if (!currentUser) return
+
       const { error } = await supabase
         .from('conversations')
         .delete()
