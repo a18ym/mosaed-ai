@@ -58,10 +58,43 @@ app.innerHTML = `
 
       <section class="services">
         <h2>ماذا تريد أن تفعل اليوم؟</h2>
+
         <div class="service" data-prompt="ساعدني في كتابة بحث أكاديمي عن: ">📚 كتابة البحوث</div>
         <div class="service" data-prompt="ترجم النص التالي إلى العربية: ">🌐 الترجمة</div>
         <div class="service" data-prompt="لخص النص التالي بشكل واضح: ">📝 تلخيص النصوص</div>
         <div class="service" data-prompt="اشرح لي هذا الموضوع بالتفصيل: ">🎓 شرح الدروس</div>
+
+        <div class="research-builder">
+          <h3>📖 إنشاء بحث أكاديمي متكامل</h3>
+
+          <input
+            id="research-title"
+            type="text"
+            placeholder="اكتب عنوان البحث"
+          >
+
+          <input
+            id="research-pages"
+            type="number"
+            min="3"
+            max="50"
+            value="10"
+            placeholder="عدد الصفحات"
+          >
+
+          <select id="research-level">
+            <option value="بحث جامعي">بحث جامعي</option>
+            <option value="بحث دبلوم">بحث دبلوم</option>
+            <option value="بحث بكالوريوس">بحث بكالوريوس</option>
+            <option value="بحث دراسات عليا">بحث دراسات عليا</option>
+          </select>
+
+          <button id="generate-research" type="button">
+            إنشاء البحث الأكاديمي
+          </button>
+
+          <p id="research-message"></p>
+        </div>
       </section>
 
       <section class="chat">
@@ -126,6 +159,12 @@ const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
 const newChatButton = document.querySelector('#new-chat')
 const historyList = document.querySelector('#history-list')
+
+const researchTitle = document.querySelector('#research-title')
+const researchPages = document.querySelector('#research-pages')
+const researchLevel = document.querySelector('#research-level')
+const generateResearchButton = document.querySelector('#generate-research')
+const researchMessage = document.querySelector('#research-message')
 
 const STORAGE_KEY = 'mosaed_ai_conversations'
 const OLD_KEY = 'mosaed_ai_chat_history'
@@ -715,6 +754,70 @@ document.querySelectorAll('.service').forEach(service => {
   })
 })
 
+// إنشاء بحث أكاديمي من النموذج
+generateResearchButton.addEventListener('click', () => {
+  const title = researchTitle.value.trim()
+  const pages = Number(researchPages.value)
+  const level = researchLevel.value
+
+  if (!title) {
+    researchMessage.textContent = 'يرجى كتابة عنوان البحث أولاً.'
+    researchTitle.focus()
+    return
+  }
+
+  if (!Number.isInteger(pages) || pages < 3 || pages > 50) {
+    researchMessage.textContent =
+      'عدد الصفحات يجب أن يكون بين 3 و50 صفحة.'
+    researchPages.focus()
+    return
+  }
+
+  if (!currentUser) {
+    researchMessage.textContent = 'يرجى تسجيل الدخول أولاً.'
+    return
+  }
+
+  const researchPrompt = `
+أريد إعداد بحث أكاديمي متكامل باللغة العربية.
+
+عنوان البحث: ${title}
+المستوى الدراسي: ${level}
+عدد الصفحات المطلوب: ${pages} صفحة تقريباً.
+
+اكتب البحث بأسلوب أكاديمي واضح ومنظم، مع مراعاة المستوى الدراسي.
+
+نظم البحث قدر الإمكان وفق الهيكل التالي:
+
+1. صفحة عنوان تتضمن عنوان البحث.
+2. مقدمة.
+3. مشكلة البحث.
+4. أهمية البحث.
+5. أهداف البحث.
+6. منهج البحث.
+7. المباحث والمطالب بعناوين واضحة.
+8. خاتمة.
+9. أهم النتائج.
+10. التوصيات.
+11. قائمة المصادر والمراجع.
+
+تعليمات مهمة:
+- اشرح الموضوع بتفصيل علمي مناسب.
+- لا تكرر الأفكار لمجرد زيادة حجم البحث.
+- اجعل العناوين والفقرات واضحة.
+- لا تخترع أسماء كتب أو مؤلفين أو دور نشر أو أرقام صفحات أو روابط.
+- إذا لم تكن متأكداً من مرجع، فاذكر أن بياناته تحتاج إلى تحقق بدلاً من اختلاقها.
+- ميّز بين المعلومات الموثقة والتحليل والاستنتاج.
+- اجعل البحث مترابطاً ومناسباً للتقديم الجامعي.
+- إذا تعذر تقديم البحث كاملاً في إجابة واحدة، ابدأ بالأجزاء الأولى واذكر بوضوح أين يجب أن نكمل.
+`
+
+  input.value = researchPrompt
+  researchMessage.textContent = 'تم تجهيز طلب البحث وإرساله للمساعد.'
+
+  form.requestSubmit()
+})
+
 // إرسال السؤال أو محتوى الملف
 form.addEventListener('submit', async event => {
   event.preventDefault()
@@ -729,6 +832,7 @@ form.addEventListener('submit', async event => {
   }
 
   sendButton.disabled = true
+  generateResearchButton.disabled = true
   sendButton.textContent = 'جارٍ تجهيز الطلب...'
   fileMessage.textContent = ''
 
@@ -828,7 +932,9 @@ form.addEventListener('submit', async event => {
     }
 
     sendButton.disabled = false
+    generateResearchButton.disabled = false
     sendButton.textContent = 'إرسال'
+    researchMessage.textContent = ''
   }
 })
 
