@@ -65,14 +65,64 @@ app.innerHTML = `
         <div class="service" data-prompt="اشرح لي هذا الموضوع بالتفصيل: ">🎓 شرح الدروس</div>
 
         <div class="research-builder">
-          <h3>📖 إنشاء بحث أكاديمي متكامل</h3>
+          <h3>📖 إنشاء بحث أو تقرير أكاديمي</h3>
 
+          <label for="research-type">نوع العمل</label>
+          <select id="research-type">
+            <option value="بحث">بحث</option>
+            <option value="تقرير">تقرير</option>
+          </select>
+
+          <label for="research-title">اسم البحث أو التقرير</label>
           <input
             id="research-title"
             type="text"
-            placeholder="اكتب عنوان البحث"
+            placeholder="اكتب اسم البحث أو التقرير"
           >
 
+          <label for="university-name">اسم الجامعة</label>
+          <input
+            id="university-name"
+            type="text"
+            value="جامعة الموصل"
+          >
+
+          <label for="college-name">اسم الكلية</label>
+          <input
+            id="college-name"
+            type="text"
+            value="كلية الآداب"
+          >
+
+          <label for="department-name">اسم القسم</label>
+          <input
+            id="department-name"
+            type="text"
+            value="قسم معلومات وتقنيات المعرفة"
+          >
+
+          <label for="student-name">اسم الطالب</label>
+          <input
+            id="student-name"
+            type="text"
+            placeholder="اكتب اسم الطالب"
+          >
+
+          <label for="supervisor-name">اسم المشرف</label>
+          <input
+            id="supervisor-name"
+            type="text"
+            placeholder="اكتب اسم المشرف"
+          >
+
+          <label for="academic-year">السنة الدراسية</label>
+          <input
+            id="academic-year"
+            type="text"
+            placeholder="مثال: 2026 - 2027"
+          >
+
+          <label for="research-pages">عدد الصفحات</label>
           <input
             id="research-pages"
             type="number"
@@ -82,6 +132,7 @@ app.innerHTML = `
             placeholder="عدد الصفحات"
           >
 
+          <label for="research-level">المستوى الدراسي</label>
           <select id="research-level">
             <option value="بحث جامعي">بحث جامعي</option>
             <option value="بحث دبلوم">بحث دبلوم</option>
@@ -90,7 +141,7 @@ app.innerHTML = `
           </select>
 
           <button id="generate-research" type="button">
-            إنشاء البحث الأكاديمي
+            إنشاء البحث أو التقرير
           </button>
 
           <p id="research-message"></p>
@@ -160,7 +211,15 @@ const sendButton = document.querySelector('#send-button')
 const newChatButton = document.querySelector('#new-chat')
 const historyList = document.querySelector('#history-list')
 
+// حقول إنشاء البحث أو التقرير
+const researchType = document.querySelector('#research-type')
 const researchTitle = document.querySelector('#research-title')
+const universityName = document.querySelector('#university-name')
+const collegeName = document.querySelector('#college-name')
+const departmentName = document.querySelector('#department-name')
+const studentName = document.querySelector('#student-name')
+const supervisorName = document.querySelector('#supervisor-name')
+const academicYear = document.querySelector('#academic-year')
 const researchPages = document.querySelector('#research-pages')
 const researchLevel = document.querySelector('#research-level')
 const generateResearchButton = document.querySelector('#generate-research')
@@ -754,15 +813,36 @@ document.querySelectorAll('.service').forEach(service => {
   })
 })
 
-// إنشاء بحث أكاديمي من النموذج
+// إنشاء بحث أو تقرير أكاديمي من النموذج
 generateResearchButton.addEventListener('click', () => {
+  const type = researchType.value
   const title = researchTitle.value.trim()
+  const university = universityName.value.trim()
+  const college = collegeName.value.trim()
+  const department = departmentName.value.trim()
+  const student = studentName.value.trim()
+  const supervisor = supervisorName.value.trim()
+  const year = academicYear.value.trim()
   const pages = Number(researchPages.value)
   const level = researchLevel.value
 
   if (!title) {
-    researchMessage.textContent = 'يرجى كتابة عنوان البحث أولاً.'
+    researchMessage.textContent =
+      'يرجى كتابة اسم البحث أو التقرير.'
     researchTitle.focus()
+    return
+  }
+
+  if (
+    !university ||
+    !college ||
+    !department ||
+    !student ||
+    !supervisor ||
+    !year
+  ) {
+    researchMessage.textContent =
+      'يرجى إكمال جميع بيانات صفحة الغلاف.'
     return
   }
 
@@ -774,46 +854,59 @@ generateResearchButton.addEventListener('click', () => {
   }
 
   if (!currentUser) {
-    researchMessage.textContent = 'يرجى تسجيل الدخول أولاً.'
+    researchMessage.textContent =
+      'يرجى تسجيل الدخول أولاً.'
     return
   }
 
   const researchPrompt = `
-أريد إعداد بحث أكاديمي متكامل باللغة العربية.
+أريد إعداد ${type} أكاديمي متكامل باللغة العربية.
 
-عنوان البحث: ${title}
+بيانات صفحة الغلاف:
+
+نوع العمل: ${type}
+اسم ${type}: ${title}
+اسم الجامعة: ${university}
+اسم الكلية: ${college}
+اسم القسم: ${department}
+اسم الطالب: ${student}
+اسم المشرف: ${supervisor}
+السنة الدراسية: ${year}
+
 المستوى الدراسي: ${level}
 عدد الصفحات المطلوب: ${pages} صفحة تقريباً.
 
-اكتب البحث بأسلوب أكاديمي واضح ومنظم، مع مراعاة المستوى الدراسي.
+ابدأ بصفحة غلاف مستقلة ومنظمة تتضمن جميع البيانات المذكورة أعلاه.
 
-نظم البحث قدر الإمكان وفق الهيكل التالي:
+بعد صفحة الغلاف اكتب ${type} بأسلوب أكاديمي واضح ومنظم.
 
-1. صفحة عنوان تتضمن عنوان البحث.
-2. مقدمة.
-3. مشكلة البحث.
-4. أهمية البحث.
-5. أهداف البحث.
-6. منهج البحث.
-7. المباحث والمطالب بعناوين واضحة.
-8. خاتمة.
-9. أهم النتائج.
-10. التوصيات.
-11. قائمة المصادر والمراجع.
+نظم المحتوى وفق الهيكل المناسب لنوع العمل المختار:
+
+1. صفحة الغلاف.
+2. المقدمة.
+3. موضوع العمل وأهميته.
+4. الأهداف.
+5. المحتوى الرئيسي مقسماً إلى مباحث ومطالب أو عناوين مناسبة.
+6. الخاتمة.
+7. النتائج.
+8. التوصيات.
+9. قائمة المصادر والمراجع.
 
 تعليمات مهمة:
+- اجعل المحتوى مناسباً للمستوى الدراسي المحدد.
 - اشرح الموضوع بتفصيل علمي مناسب.
-- لا تكرر الأفكار لمجرد زيادة حجم البحث.
-- اجعل العناوين والفقرات واضحة.
+- لا تكرر الأفكار لمجرد زيادة عدد الصفحات.
 - لا تخترع أسماء كتب أو مؤلفين أو دور نشر أو أرقام صفحات أو روابط.
-- إذا لم تكن متأكداً من مرجع، فاذكر أن بياناته تحتاج إلى تحقق بدلاً من اختلاقها.
+- لا تضع بيانات غير موجودة في صفحة الغلاف.
 - ميّز بين المعلومات الموثقة والتحليل والاستنتاج.
-- اجعل البحث مترابطاً ومناسباً للتقديم الجامعي.
-- إذا تعذر تقديم البحث كاملاً في إجابة واحدة، ابدأ بالأجزاء الأولى واذكر بوضوح أين يجب أن نكمل.
+- اجعل العمل مترابطاً ومناسباً للتقديم الجامعي.
+- إذا تعذر إكمال العمل في إجابة واحدة، ابدأ بالأجزاء الأولى وحدد بوضوح أين يجب أن نكمل.
 `
 
   input.value = researchPrompt
-  researchMessage.textContent = 'تم تجهيز طلب البحث وإرساله للمساعد.'
+
+  researchMessage.textContent =
+    'تم تجهيز طلب ' + type + ' وإرساله للمساعد.'
 
   form.requestSubmit()
 })
@@ -825,9 +918,11 @@ form.addEventListener('submit', async event => {
   const question = input.value.trim()
   const selectedFile = fileInput.files[0]
 
-  if ((!question && !selectedFile) ||
-      sendButton.disabled ||
-      !currentUser) {
+  if (
+    (!question && !selectedFile) ||
+    sendButton.disabled ||
+    !currentUser
+  ) {
     return
   }
 
