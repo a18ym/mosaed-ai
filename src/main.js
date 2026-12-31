@@ -911,99 +911,6 @@ function createPDFCover(cover) {
 }
 
 // تصدير PDF عبر الطباعة
-function downloadPDF(text, index, cover = null) {
-  const printWindow = window.open('', '_blank')
-
-  if (!printWindow) {
-    alert('يرجى السماح بفتح النوافذ المنبثقة.')
-    return
-  }
-
-  const coverHTML = createPDFCover(cover)
-  const safeText = escapeHTML(text)
-
-  printWindow.document.open()
-
-  printWindow.document.write(`
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<title>${escapeHTML(cover?.title || 'المحتوى')}</title>
-
-<style>
-@page {
-  size: A4;
-  margin: 0;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html, body {
-  direction: rtl;
-  text-align: right;
-  font-family: Arial, Tahoma, sans-serif;
-  color: #172b4d;
-  margin: 0;
-  padding: 0;
-  line-height: 2;
-}
-
-.cover-page {
-  height: 297mm;
-  width: 210mm;
-  padding: 25mm 20mm;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  text-align: center;
-  break-after: page;
-  page-break-after: always;
-}
-
-.cover-university h2 {
-  font-size: 23px;
-}
-
-.cover-university h3 {
-  font-size: 18px;
-}
-
-.cover-main h1 {
-  font-size: 27px;
-  line-height: 1.8;
-}
-
-.cover-details {
-  text-align: right;
-  width: 75%;
-  margin: auto;
-  font-size: 19px;
-}
-
-.cover-year {
-  text-align: center;
-  font-size: 18px;
-}
-
-.content-page {
-  width: 210mm;
-  min-height: 297mm;
-  padding: 20mm;
-  position: relative;
-  page-break-after: always;
-  break-after: page;
-}
-
-.content-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 2;
-  font-size: 16px;
-  padding-bottom: 15mm;
-}
 
 function downloadPDF(text, index, cover = null) {
   const printWindow = window.open('', '_blank');
@@ -1164,6 +1071,7 @@ window.onload = function() {
 
   printWindow.document.close();
 }
+
 
 
 // تسجيل الدخول
