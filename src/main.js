@@ -9,7 +9,8 @@ import {
   Packer,
   Paragraph,
   TextRun,
-  AlignmentType
+  AlignmentType,
+  PageBreak
 } from 'docx'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
@@ -74,63 +75,36 @@ app.innerHTML = `
           </select>
 
           <label for="research-title">اسم البحث أو التقرير</label>
-          <input
-            id="research-title"
-            type="text"
-            placeholder="اكتب اسم البحث أو التقرير"
-          >
+          <input id="research-title" type="text"
+            placeholder="اكتب اسم البحث أو التقرير">
 
           <label for="university-name">اسم الجامعة</label>
-          <input
-            id="university-name"
-            type="text"
-            value="جامعة الموصل"
-          >
+          <input id="university-name" type="text"
+            value="جامعة الموصل">
 
           <label for="college-name">اسم الكلية</label>
-          <input
-            id="college-name"
-            type="text"
-            value="كلية الآداب"
-          >
+          <input id="college-name" type="text"
+            value="كلية الآداب">
 
           <label for="department-name">اسم القسم</label>
-          <input
-            id="department-name"
-            type="text"
-            value="قسم معلومات وتقنيات المعرفة"
-          >
+          <input id="department-name" type="text"
+            value="قسم معلومات وتقنيات المعرفة">
 
           <label for="student-name">اسم الطالب</label>
-          <input
-            id="student-name"
-            type="text"
-            placeholder="اكتب اسم الطالب"
-          >
+          <input id="student-name" type="text"
+            placeholder="اكتب اسم الطالب">
 
           <label for="supervisor-name">اسم المشرف</label>
-          <input
-            id="supervisor-name"
-            type="text"
-            placeholder="اكتب اسم المشرف"
-          >
+          <input id="supervisor-name" type="text"
+            placeholder="اكتب اسم المشرف">
 
           <label for="academic-year">السنة الدراسية</label>
-          <input
-            id="academic-year"
-            type="text"
-            placeholder="مثال: 2026 - 2027"
-          >
+          <input id="academic-year" type="text"
+            placeholder="مثال: 2026 - 2027">
 
           <label for="research-pages">عدد الصفحات</label>
-          <input
-            id="research-pages"
-            type="number"
-            min="3"
-            max="50"
-            value="10"
-            placeholder="عدد الصفحات"
-          >
+          <input id="research-pages" type="number"
+            min="3" max="50" value="10">
 
           <label for="research-level">المستوى الدراسي</label>
           <select id="research-level">
@@ -164,11 +138,8 @@ app.innerHTML = `
 
         <form id="chat-form">
 
-          <input
-            id="file-input"
-            type="file"
-            accept=".pdf,.docx,.txt"
-          >
+          <input id="file-input" type="file"
+            accept=".pdf,.docx,.txt">
 
           <p id="file-message"></p>
 
@@ -211,7 +182,6 @@ const sendButton = document.querySelector('#send-button')
 const newChatButton = document.querySelector('#new-chat')
 const historyList = document.querySelector('#history-list')
 
-// حقول إنشاء البحث أو التقرير
 const researchType = document.querySelector('#research-type')
 const researchTitle = document.querySelector('#research-title')
 const universityName = document.querySelector('#university-name')
@@ -234,6 +204,9 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024
 let conversations = []
 let activeId = null
 let currentUser = null
+
+// بيانات الغلاف التي ستربط بالبحث القادم
+let pendingCoverData = null
 
 // حفظ المحادثات محلياً
 function readLocalConversations() {
@@ -409,7 +382,11 @@ async function extractTextFromFile(file) {
 
     const pages = []
 
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    for (
+      let pageNumber = 1;
+      pageNumber <= pdf.numPages;
+      pageNumber++
+    ) {
       const page = await pdf.getPage(pageNumber)
       const content = await page.getTextContent()
 
@@ -426,7 +403,9 @@ async function extractTextFromFile(file) {
   }
 
   else {
-    throw new Error('نوع الملف غير مدعوم. استخدم PDF أو DOCX أو TXT.')
+    throw new Error(
+      'نوع الملف غير مدعوم. استخدم PDF أو DOCX أو TXT.'
+    )
   }
 
   extractedText = extractedText.trim()
@@ -451,7 +430,7 @@ async function extractTextFromFile(file) {
 
 // تنظيف النص قبل وضعه داخل HTML
 function escapeHTML(text) {
-  return String(text)
+  return String(text ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -459,8 +438,40 @@ function escapeHTML(text) {
     .replace(/'/g, '&#039;')
 }
 
-// إنشاء ملف PDF عن طريق نافذة الطباعة
-function downloadPDF(text, index) {
+// إنشاء عناصر غلاف PDF
+function createPDFCover(cover) {
+  if (!cover) return ''
+
+  return `
+    <section class="cover-page">
+
+      <div class="cover-university">
+        <h2>${escapeHTML(cover.university)}</h2>
+        <h3>${escapeHTML(cover.college)}</h3>
+        <h3>${escapeHTML(cover.department)}</h3>
+      </div>
+
+      <div class="cover-main">
+        <p class="cover-type">${escapeHTML(cover.type)} أكاديمي</p>
+        <h1>${escapeHTML(cover.title)}</h1>
+      </div>
+
+      <div class="cover-details">
+        <p><strong>إعداد الطالب:</strong> ${escapeHTML(cover.student)}</p>
+        <p><strong>إشراف:</strong> ${escapeHTML(cover.supervisor)}</p>
+      </div>
+
+      <div class="cover-year">
+        <p>السنة الدراسية</p>
+        <h3>${escapeHTML(cover.year)}</h3>
+      </div>
+
+    </section>
+  `
+}
+
+// إنشاء ملف PDF مع الغلاف
+function downloadPDF(text, index, cover = null) {
   const printWindow = window.open('', '_blank')
 
   if (!printWindow) {
@@ -469,6 +480,7 @@ function downloadPDF(text, index) {
   }
 
   const safeText = escapeHTML(text)
+  const coverHTML = createPDFCover(cover)
 
   printWindow.document.open()
 
@@ -477,38 +489,114 @@ function downloadPDF(text, index) {
     <html lang="ar" dir="rtl">
     <head>
       <meta charset="UTF-8">
-      <title>إجابة مساعد AI</title>
+      <title>${escapeHTML(
+        cover?.title || 'إجابة مساعد AI'
+      )}</title>
+
       <style>
+        @page {
+          size: A4;
+          margin: 20mm;
+        }
+
         body {
           direction: rtl;
           text-align: right;
           font-family: Arial, Tahoma, sans-serif;
           line-height: 2;
-          padding: 35px;
           color: #172b4d;
-          white-space: pre-wrap;
+          margin: 0;
         }
 
-        h1 {
+        .cover-page {
+          min-height: 257mm;
+          box-sizing: border-box;
+          padding: 20mm 12mm;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
           text-align: center;
+          page-break-after: always;
+          break-after: page;
+        }
+
+        .cover-university h2 {
+          font-size: 23px;
+          margin: 8px 0;
+        }
+
+        .cover-university h3 {
+          font-size: 18px;
+          margin: 6px 0;
+        }
+
+        .cover-main {
+          margin: 35px 0;
+        }
+
+        .cover-type {
+          font-size: 22px;
+          font-weight: bold;
           margin-bottom: 30px;
+        }
+
+        .cover-main h1 {
+          font-size: 27px;
+          line-height: 1.8;
+          margin: 20px 0;
+        }
+
+        .cover-details {
+          text-align: right;
+          width: 75%;
+          margin: 0 auto;
+          font-size: 19px;
+        }
+
+        .cover-details p {
+          margin: 15px 0;
+        }
+
+        .cover-year {
+          margin-top: 35px;
+          font-size: 18px;
+        }
+
+        .cover-year h3 {
+          margin-top: 5px;
         }
 
         .content {
           white-space: pre-wrap;
           overflow-wrap: anywhere;
+          line-height: 2;
+          font-size: 16px;
+        }
+
+        .content h1 {
+          text-align: center;
+          margin-bottom: 30px;
         }
 
         @media print {
-          body {
-            padding: 15px;
+          .cover-page {
+            page-break-after: always;
+          }
+
+          .content {
+            padding: 0;
           }
         }
       </style>
     </head>
+
     <body>
-      <h1>مساعد AI</h1>
-      <div class="content">${safeText}</div>
+      ${coverHTML}
+
+      <div class="content">
+        ${safeText}
+      </div>
+
       <script>
         window.onload = function() {
           window.focus();
@@ -522,41 +610,184 @@ function downloadPDF(text, index) {
   printWindow.document.close()
 }
 
-// إنشاء ملف Word
-async function downloadWord(text, index) {
+// إنشاء فقرات Word
+function createWordParagraph(
+  text,
+  options = {}
+) {
+  return new Paragraph({
+    alignment: options.alignment || AlignmentType.RIGHT,
+    spacing: {
+      after: options.after ?? 250
+    },
+    children: [
+      new TextRun({
+        text: String(text || ' '),
+        rightToLeft: true,
+        font: 'Arial',
+        size: options.size || 26,
+        bold: options.bold || false
+      })
+    ]
+  })
+}
+
+// إنشاء غلاف Word
+function createWordCover(cover) {
+  if (!cover) return []
+
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 350 },
+      children: [
+        new TextRun({
+          text: cover.university,
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 34
+        })
+      ]
+    }),
+
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 200 },
+      children: [
+        new TextRun({
+          text: cover.college,
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 30
+        })
+      ]
+    }),
+
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 700 },
+      children: [
+        new TextRun({
+          text: cover.department,
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 28
+        })
+      ]
+    }),
+
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 450 },
+      children: [
+        new TextRun({
+          text: cover.type + ' أكاديمي',
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 34
+        })
+      ]
+    }),
+
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 900 },
+      children: [
+        new TextRun({
+          text: cover.title,
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 36
+        })
+      ]
+    }),
+
+    createWordParagraph(
+      'إعداد الطالب: ' + cover.student,
+      { size: 28, after: 350 }
+    ),
+
+    createWordParagraph(
+      'إشراف: ' + cover.supervisor,
+      { size: 28, after: 700 }
+    ),
+
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 150 },
+      children: [
+        new TextRun({
+          text: 'السنة الدراسية',
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 28
+        })
+      ]
+    }),
+
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 300 },
+      children: [
+        new TextRun({
+          text: cover.year,
+          bold: true,
+          rightToLeft: true,
+          font: 'Arial',
+          size: 30
+        })
+      ]
+    }),
+
+    // بدء محتوى البحث في صفحة جديدة
+    new Paragraph({
+      children: [new PageBreak()]
+    })
+  ]
+}
+
+// إنشاء ملف Word مع الغلاف
+async function downloadWord(text, index, cover = null) {
   try {
     const lines = String(text).split('\n')
 
     const paragraphs = lines.map(line =>
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        children: [
-          new TextRun({
-            text: line || ' ',
-            rightToLeft: true,
-            font: 'Arial',
-            size: 24
-          })
-        ]
+      createWordParagraph(line, {
+        size: 26,
+        after: 200
       })
     )
+
+    const coverParagraphs = createWordCover(cover)
 
     const doc = new Document({
       sections: [{
         properties: {},
         children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new TextRun({
-                text: 'مساعد AI',
-                bold: true,
-                rightToLeft: true,
-                font: 'Arial',
-                size: 32
-              })
-            ]
-          }),
+          ...coverParagraphs,
+
+          ...(!cover ? [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { after: 350 },
+              children: [
+                new TextRun({
+                  text: 'مساعد AI',
+                  bold: true,
+                  rightToLeft: true,
+                  font: 'Arial',
+                  size: 32
+                })
+              ]
+            })
+          ] : []),
+
           ...paragraphs
         ]
       }]
@@ -567,7 +798,12 @@ async function downloadWord(text, index) {
 
     const link = document.createElement('a')
     link.href = url
-    link.download = `mosaed-ai-answer-${index + 1}.docx`
+
+    const fileName = cover?.title
+      ? cover.title.replace(/[\\/:*?"<>|]/g, '-')
+      : `mosaed-ai-answer-${index + 1}`
+
+    link.download = `${fileName}.docx`
 
     document.body.appendChild(link)
     link.click()
@@ -623,7 +859,7 @@ function renderMessages() {
       pdfButton.textContent = '📄 تحميل PDF'
 
       pdfButton.addEventListener('click', () => {
-        downloadPDF(item.text, index)
+        downloadPDF(item.text, index, item.cover || null)
       })
 
       const wordButton = document.createElement('button')
@@ -631,7 +867,7 @@ function renderMessages() {
       wordButton.textContent = '📝 تحميل Word'
 
       wordButton.addEventListener('click', () => {
-        downloadWord(item.text, index)
+        downloadWord(item.text, index, item.cover || null)
       })
 
       box.append(copyButton, pdfButton, wordButton)
@@ -731,7 +967,8 @@ async function signIn() {
   loginButton.disabled = false
 
   if (error) {
-    authMessage.textContent = 'تعذر تسجيل الدخول: ' + error.message
+    authMessage.textContent =
+      'تعذر تسجيل الدخول: ' + error.message
     return
   }
 
@@ -792,6 +1029,7 @@ logoutButton.addEventListener('click', async () => {
   currentUser = null
   conversations = []
   activeId = null
+  pendingCoverData = null
 
   workspace.hidden = true
   authSection.hidden = false
@@ -801,6 +1039,7 @@ logoutButton.addEventListener('click', async () => {
 // محادثة جديدة
 newChatButton.addEventListener('click', () => {
   if (!sendButton.disabled) {
+    pendingCoverData = null
     createConversation()
   }
 })
@@ -808,12 +1047,13 @@ newChatButton.addEventListener('click', () => {
 // أزرار الخدمات
 document.querySelectorAll('.service').forEach(service => {
   service.addEventListener('click', () => {
+    pendingCoverData = null
     input.value = service.dataset.prompt
     input.focus()
   })
 })
 
-// إنشاء بحث أو تقرير أكاديمي من النموذج
+// إنشاء بحث أو تقرير أكاديمي
 generateResearchButton.addEventListener('click', () => {
   const type = researchType.value
   const title = researchTitle.value.trim()
@@ -859,6 +1099,20 @@ generateResearchButton.addEventListener('click', () => {
     return
   }
 
+  // حفظ بيانات الغلاف لربطها بإجابة المساعد
+  pendingCoverData = {
+    type,
+    title,
+    university,
+    college,
+    department,
+    student,
+    supervisor,
+    year,
+    pages,
+    level
+  }
+
   const researchPrompt = `
 أريد إعداد ${type} أكاديمي متكامل باللغة العربية.
 
@@ -882,15 +1136,14 @@ generateResearchButton.addEventListener('click', () => {
 
 نظم المحتوى وفق الهيكل المناسب لنوع العمل المختار:
 
-1. صفحة الغلاف.
-2. المقدمة.
-3. موضوع العمل وأهميته.
-4. الأهداف.
-5. المحتوى الرئيسي مقسماً إلى مباحث ومطالب أو عناوين مناسبة.
-6. الخاتمة.
-7. النتائج.
-8. التوصيات.
-9. قائمة المصادر والمراجع.
+1. المقدمة.
+2. موضوع العمل وأهميته.
+3. الأهداف.
+4. المحتوى الرئيسي مقسماً إلى مباحث ومطالب أو عناوين مناسبة.
+5. الخاتمة.
+6. النتائج.
+7. التوصيات.
+8. قائمة المصادر والمراجع.
 
 تعليمات مهمة:
 - اجعل المحتوى مناسباً للمستوى الدراسي المحدد.
@@ -959,15 +1212,25 @@ form.addEventListener('submit', async event => {
 
     const chat = activeConversation()
 
+    // ربط بيانات الغلاف بالرسالة الحالية
+    const coverData = pendingCoverData
+    pendingCoverData = null
+
     chat.messages.push({
       role: 'user',
       text: question
         ? question + (selectedFile ? '\n📎 الملف: ' + selectedFile.name : '')
-        : '📎 الملف: ' + selectedFile.name
+        : '📎 الملف: ' + selectedFile.name,
+      ...(coverData ? { cover: coverData } : {})
     })
 
     if (chat.title === 'محادثة جديدة') {
-      chat.title = (question || selectedFile.name).slice(0, 35)
+      chat.title = (
+        coverData?.title ||
+        question ||
+        selectedFile?.name ||
+        'محادثة جديدة'
+      ).slice(0, 35)
     }
 
     chat.updatedAt = Date.now()
@@ -1001,7 +1264,8 @@ form.addEventListener('submit', async event => {
 
     chat.messages.push({
       role: 'assistant',
-      text: data.reply || 'لم يصل رد.'
+      text: data.reply || 'لم يصل رد.',
+      ...(coverData ? { cover: coverData } : {})
     })
 
   } catch (error) {
@@ -1054,6 +1318,7 @@ initializeApp()
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT') {
     currentUser = null
+    pendingCoverData = null
     workspace.hidden = true
     authSection.hidden = false
   }
