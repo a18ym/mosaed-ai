@@ -945,7 +945,7 @@ function downloadPDF(text, index, cover = null) {
 @page content {
   size: A4;
   margin: 20mm;
-  counter-reset: page 0;
+  
 
   @bottom-center {
     content: counter(page);
