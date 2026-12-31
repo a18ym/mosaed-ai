@@ -862,14 +862,14 @@ async function downloadWord(text, index, cover = null) {
       children: contentParagraphs
     })
 
-    const document = new Document({
+    const docxDocument = new Document({
       sections
     })
 
-    const blob = await Packer.toBlob(document)
+    const blob = await Packer.toBlob(docxDocument)
 
     const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
+    const link = window.document.createElement('a')
 
     link.href = url
     link.download = `research-${index + 1}.docx`
