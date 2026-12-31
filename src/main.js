@@ -1,6 +1,11 @@
 
 import './style.css'
 import { supabase } from './supabase.js'
+import * as pdfjsLib from 'pdfjs-dist'
+import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import mammoth from 'mammoth/mammoth.browser'
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
 
 const app = document.querySelector('#app')
 
@@ -68,20 +73,22 @@ app.innerHTML = `
 
         <form id="chat-form">
 
-  <input
-    id="file-input"
-    type="file"
-    accept=".pdf,.doc,.docx,.txt"
-  >
+          <input
+            id="file-input"
+            type="file"
+            accept=".pdf,.docx,.txt"
+          >
 
-  <input id="question"
-    placeholder="اكتب سؤالك هنا..." required>
+          <p id="file-message"></p>
 
-  <button id="send-button" type="submit">
-    إرسال
-  </button>
+          <input id="question"
+            placeholder="اكتب سؤالك أو اكتب سؤالك عن الملف...">
 
-</form>
+          <button id="send-button" type="submit">
+            إرسال
+          </button>
+
+        </form>
       </section>
     </section>
   </main>
@@ -95,15 +102,18 @@ const passwordInput = document.querySelector('#password')
 const loginButton = document.querySelector('#login-button')
 const signupButton = document.querySelector('#signup-button')
 const authMessage = document.querySelector('#auth-message')
+
 const saveMessage = document.createElement('p')
 saveMessage.id = 'save-message'
 saveMessage.style.color = 'green'
-document.querySelector('#workspace').prepend(saveMessage)
+workspace.prepend(saveMessage)
+
 const logoutButton = document.querySelector('#logout-button')
 const userEmail = document.querySelector('#user-email')
 
 const input = document.querySelector('#question')
 const fileInput = document.querySelector('#file-input')
+const fileMessage = document.querySelector('#file-message')
 const messages = document.querySelector('#messages')
 const form = document.querySelector('#chat-form')
 const sendButton = document.querySelector('#send-button')
@@ -113,10 +123,14 @@ const historyList = document.querySelector('#history-list')
 const STORAGE_KEY = 'mosaed_ai_conversations'
 const OLD_KEY = 'mosaed_ai_chat_history'
 
+const MAX_FILE_TEXT = 20000
+const MAX_FILE_SIZE = 10 * 1024 * 1024
+
 let conversations = []
 let activeId = null
 let currentUser = null
 
+// قراءة المحادثات المحفوظة محلياً
 function readLocalConversations() {
   try {
     const saved = JSON.parse(
@@ -153,6 +167,7 @@ function saveLocal() {
   )
 }
 
+// حفظ المحادثة في Supabase
 async function saveCloud(chat) {
   if (!currentUser) {
     saveMessage.textContent = 'لا يوجد مستخدم مسجل الدخول.'
@@ -178,6 +193,7 @@ async function saveCloud(chat) {
   }
 }
 
+// تحميل المحادثات من Supabase
 async function loadCloudConversations() {
   if (!currentUser) return
 
@@ -201,7 +217,6 @@ async function loadCloudConversations() {
       updatedAt: new Date(item.updated_at).getTime()
     }))
   } else {
-    // نقل المحادثات المحلية إلى الحساب عند أول تسجيل دخول
     conversations = readLocalConversations()
 
     if (conversations.length > 0) {
@@ -234,6 +249,7 @@ function activeConversation() {
   return conversations.find(chat => chat.id === activeId)
 }
 
+// إنشاء محادثة جديدة
 function createConversation() {
   const chat = {
     id: Date.now().toString() +
@@ -252,6 +268,83 @@ function createConversation() {
   input.focus()
 }
 
+// استخراج النص من الملفات
+async function extractTextFromFile(file) {
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error('حجم الملف أكبر من 10 ميغابايت.')
+  }
+
+  const extension = file.name
+    .split('.')
+    .pop()
+    .toLowerCase()
+
+  let extractedText = ''
+
+  if (extension === 'txt') {
+    extractedText = await file.text()
+  }
+
+  else if (extension === 'docx') {
+    const arrayBuffer = await file.arrayBuffer()
+
+    const result = await mammoth.extractRawText({
+      arrayBuffer
+    })
+
+    extractedText = result.value
+  }
+
+  else if (extension === 'pdf') {
+    const arrayBuffer = await file.arrayBuffer()
+
+    const pdf = await pdfjsLib.getDocument({
+      data: arrayBuffer
+    }).promise
+
+    const pages = []
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber)
+      const content = await page.getTextContent()
+
+      const pageText = content.items
+        .map(item => item.str || '')
+        .join(' ')
+
+      pages.push(pageText)
+    }
+
+    extractedText = pages.join('\n\n')
+
+    await pdf.destroy()
+  }
+
+  else {
+    throw new Error('نوع الملف غير مدعوم. استخدم PDF أو DOCX أو TXT.')
+  }
+
+  extractedText = extractedText.trim()
+
+  if (!extractedText) {
+    throw new Error(
+      'لم أتمكن من استخراج نص من الملف. قد يكون PDF عبارة عن صور ممسوحة ضوئياً.'
+    )
+  }
+
+  const wasLimited = extractedText.length > MAX_FILE_TEXT
+
+  if (wasLimited) {
+    extractedText = extractedText.slice(0, MAX_FILE_TEXT)
+  }
+
+  return {
+    text: extractedText,
+    wasLimited
+  }
+}
+
+// عرض الرسائل
 function renderMessages() {
   messages.replaceChildren()
 
@@ -293,6 +386,7 @@ function renderMessages() {
   })
 }
 
+// عرض سجل المحادثات
 function renderHistory() {
   historyList.replaceChildren()
 
@@ -353,6 +447,7 @@ function renderAll() {
   renderMessages()
 }
 
+// إظهار مساحة العمل بعد تسجيل الدخول
 function showLoggedIn(user) {
   currentUser = user
   authSection.hidden = true
@@ -361,6 +456,7 @@ function showLoggedIn(user) {
   authMessage.textContent = ''
 }
 
+// تسجيل الدخول
 async function signIn() {
   const email = emailInput.value.trim()
   const password = passwordInput.value
@@ -391,6 +487,7 @@ authForm.addEventListener('submit', async event => {
   await signIn()
 })
 
+// إنشاء حساب
 signupButton.addEventListener('click', async () => {
   const email = emailInput.value.trim()
   const password = passwordInput.value
@@ -426,6 +523,7 @@ signupButton.addEventListener('click', async () => {
   }
 })
 
+// تسجيل الخروج
 logoutButton.addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut()
 
@@ -443,12 +541,14 @@ logoutButton.addEventListener('click', async () => {
   authMessage.textContent = 'تم تسجيل الخروج.'
 })
 
+// محادثة جديدة
 newChatButton.addEventListener('click', () => {
   if (!sendButton.disabled) {
     createConversation()
   }
 })
 
+// أزرار الخدمات
 document.querySelectorAll('.service').forEach(service => {
   service.addEventListener('click', () => {
     input.value = service.dataset.prompt
@@ -456,51 +556,83 @@ document.querySelectorAll('.service').forEach(service => {
   })
 })
 
+// إرسال السؤال أو محتوى الملف
 form.addEventListener('submit', async event => {
   event.preventDefault()
 
   const question = input.value.trim()
+  const selectedFile = fileInput.files[0]
 
-  if (!question || sendButton.disabled || !currentUser) {
+  if ((!question && !selectedFile) ||
+      sendButton.disabled ||
+      !currentUser) {
     return
   }
 
-  if (!activeConversation()) {
-    createConversation()
-  }
-
-  const chat = activeConversation()
-
-  chat.messages.push({
-    role: 'user',
-    text: question
-  })
-
-  if (chat.title === 'محادثة جديدة') {
-    chat.title = question.slice(0, 35)
-  }
-
-  chat.updatedAt = Date.now()
-
-  saveLocal()
-  await saveCloud(chat)
-  renderAll()
-
-  input.value = ''
   sendButton.disabled = true
-  sendButton.textContent = 'جارٍ التفكير...'
+  sendButton.textContent = 'جارٍ تجهيز الطلب...'
+  fileMessage.textContent = ''
 
-  const loading = document.createElement('p')
-  loading.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
-  messages.appendChild(loading)
+  let finalMessage = question
 
   try {
+    if (selectedFile) {
+      fileMessage.textContent = 'جارٍ قراءة الملف...'
+
+      const result = await extractTextFromFile(selectedFile)
+
+      finalMessage =
+        (question || 'اقرأ محتوى الملف وساعدني في فهمه والإجابة عن أسئلتي حوله.') +
+        '\n\nمحتوى الملف (' + selectedFile.name + '):\n\n' +
+        result.text
+
+      if (result.wasLimited) {
+        fileMessage.textContent =
+          'تم استخراج النص، لكن أُرسل أول 20 ألف حرف فقط.'
+      } else {
+        fileMessage.textContent =
+          'تمت قراءة الملف بنجاح: ' + selectedFile.name
+      }
+    }
+
+    if (!activeConversation()) {
+      createConversation()
+    }
+
+    const chat = activeConversation()
+
+    chat.messages.push({
+      role: 'user',
+      text: question
+        ? question + (selectedFile ? '\n📎 الملف: ' + selectedFile.name : '')
+        : '📎 الملف: ' + selectedFile.name
+    })
+
+    if (chat.title === 'محادثة جديدة') {
+      chat.title = (question || selectedFile.name).slice(0, 35)
+    }
+
+    chat.updatedAt = Date.now()
+
+    saveLocal()
+    await saveCloud(chat)
+    renderAll()
+
+    input.value = ''
+    fileInput.value = ''
+
+    const loading = document.createElement('p')
+    loading.textContent = '🤖 مساعد AI: جارٍ إعداد الإجابة...'
+    messages.appendChild(loading)
+
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ message: question })
+      body: JSON.stringify({
+        message: finalMessage
+      })
     })
 
     const data = await response.json()
@@ -515,16 +647,26 @@ form.addEventListener('submit', async event => {
     })
 
   } catch (error) {
-    chat.messages.push({
-      role: 'assistant',
-      text: '⚠️ ' + error.message
-    })
+    const chat = activeConversation()
+
+    if (chat) {
+      chat.messages.push({
+        role: 'assistant',
+        text: '⚠️ ' + error.message
+      })
+    } else {
+      fileMessage.textContent = '⚠️ ' + error.message
+    }
 
   } finally {
-    chat.updatedAt = Date.now()
-    saveLocal()
-    await saveCloud(chat)
-    renderAll()
+    const chat = activeConversation()
+
+    if (chat) {
+      chat.updatedAt = Date.now()
+      saveLocal()
+      await saveCloud(chat)
+      renderAll()
+    }
 
     sendButton.disabled = false
     sendButton.textContent = 'إرسال'
