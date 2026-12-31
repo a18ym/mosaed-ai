@@ -934,24 +934,11 @@ function downloadPDF(text, index, cover = null) {
 <style>
 @page {
   size: A4;
-  margin: 20mm;
-}
-
-@page cover {
-  size: A4;
   margin: 0;
 }
 
-@page content {
-  size: A4;
-  margin: 20mm;
-  
-
-  @bottom-center {
-    content: counter(page);
-    font-family: Arial;
-    font-size: 12px;
-  }
+* {
+  box-sizing: border-box;
 }
 
 html, body {
@@ -960,14 +947,13 @@ html, body {
   font-family: Arial, Tahoma, sans-serif;
   color: #172b4d;
   margin: 0;
+  padding: 0;
   line-height: 2;
 }
 
 .cover-page {
-  page: cover;
   height: 297mm;
   width: 210mm;
-  box-sizing: border-box;
   padding: 25mm 20mm;
   display: flex;
   flex-direction: column;
@@ -1002,22 +988,79 @@ html, body {
   font-size: 18px;
 }
 
-.content {
-  page: content;
+.content-page {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm;
+  position: relative;
+  page-break-after: always;
+  break-after: page;
+}
+
+.content-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 2;
   font-size: 16px;
+  padding-bottom: 15mm;
+}
+
+.page-number {
+  position: absolute;
+  bottom: 10mm;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+}
+
+@media print {
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
 </style>
 </head>
 
 <body>
 ${coverHTML}
-<div class="content">${safeText}</div>
+
+<div id="pages"></div>
 
 <script>
+const fullText = ${JSON.stringify(text)};
+const pagesContainer = document.getElementById('pages');
+
+function createPages() {
+  const words = fullText.split(/\\s+/);
+  const pageSize = 500;
+  let pageNumber = 1;
+
+  for (let i = 0; i < words.length; i += pageSize) {
+    const pageWords = words.slice(i, i + pageSize);
+
+    const page = document.createElement('section');
+    page.className = 'content-page';
+
+    const content = document.createElement('div');
+    content.className = 'content-text';
+    content.textContent = pageWords.join(' ');
+
+    const number = document.createElement('div');
+    number.className = 'page-number';
+    number.textContent = pageNumber;
+
+    page.appendChild(content);
+    page.appendChild(number);
+    pagesContainer.appendChild(page);
+
+    pageNumber++;
+  }
+}
+
 window.onload = function() {
+  createPages();
   window.focus();
   window.print();
 };
