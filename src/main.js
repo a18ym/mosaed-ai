@@ -196,8 +196,20 @@ function getChatCover(chat) {
 }
 
 function readLocalConversations() {
+function getStorageKey() {
+  if (currentUser) {
+    return `${STORAGE_KEY}_${currentUser.id}`
+  }
+
+  return `${STORAGE_KEY}_guest`
+}
+
+function readLocalConversations() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+    const saved = JSON.parse(
+      localStorage.getItem(getStorageKey()) || '[]'
+    )
+
     return Array.isArray(saved) ? saved : []
   } catch {
     return []
@@ -205,7 +217,10 @@ function readLocalConversations() {
 }
 
 function saveLocal() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations))
+  localStorage.setItem(
+    getStorageKey(),
+    JSON.stringify(conversations)
+  )
 }
 
 function makeId() {
@@ -245,26 +260,20 @@ async function loadCloudConversations() {
     .order('updated_at', { ascending: false })
 
   if (error) {
-    authMessage.textContent = 'تعذر تحميل المحادثات: ' + error.message
+    authMessage.textContent =
+      'تعذر تحميل المحادثات: ' + error.message
     return
   }
 
-  if (data && data.length > 0) {
-    conversations = data.map(item => ({
-      id: item.id,
-      title: item.title,
-      messages: item.messages || [],
-      updatedAt: new Date(item.updated_at).getTime()
-    }))
-  } else {
-    conversations = readLocalConversations()
-
-    for (const chat of conversations) {
-      await saveCloud(chat)
-    }
-  }
+  conversations = (data || []).map(item => ({
+    id: item.id,
+    title: item.title,
+    messages: item.messages || [],
+    updatedAt: new Date(item.updated_at).getTime()
+  }))
 
   activeId = conversations[0]?.id || null
+
   saveLocal()
   renderAll()
 }
