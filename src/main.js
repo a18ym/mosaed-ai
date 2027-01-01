@@ -195,7 +195,6 @@ function getChatCover(chat) {
   return message?.cover || null
 }
 
-function readLocalConversations() {
 function getStorageKey() {
   if (currentUser) {
     return `${STORAGE_KEY}_${currentUser.id}`
