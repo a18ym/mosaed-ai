@@ -120,7 +120,17 @@ app.innerHTML = `
 
       <p id="save-message"></p>
     </section>
-  </section>
+    </section>
+
+  <footer class="site-footer">
+    <nav aria-label="روابط الموقع">
+      <a href="/privacy.html">سياسة الخصوصية</a>
+      <a href="/terms.html">شروط الاستخدام</a>
+      <a href="/about.html">من نحن</a>
+      <a href="/contact.html">اتصل بنا</a>
+    </nav>
+    <p>© 2027 مساعد AI - جميع الحقوق محفوظة</p>
+  </footer>
 </main>
 `
 
