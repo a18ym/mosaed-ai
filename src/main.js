@@ -455,13 +455,17 @@ function renderHistory() {
   })
 }
 // عرض أرشيف البحوث والتقارير
+
 function renderResearchArchive() {
   researchArchiveList.innerHTML = ''
 
-  const researchChats = conversations.filter(chat => getChatCover(chat))
+  const researchChats = conversations.filter(
+    chat => getChatCover(chat)
+  )
 
   if (researchChats.length === 0) {
-    researchArchiveList.textContent = 'لا توجد بحوث أو تقارير محفوظة حالياً.'
+    researchArchiveList.textContent =
+      'لا توجد بحوث أو تقارير محفوظة حالياً.'
     return
   }
 
@@ -479,16 +483,72 @@ function renderResearchArchive() {
       renderAll()
     })
 
+    const editButton = document.createElement('button')
+    editButton.type = 'button'
+    editButton.textContent = 'تعديل العنوان'
+
+    editButton.addEventListener('click', async () => {
+      const cover = getChatCover(chat)
+
+      const newTitle = prompt(
+        'اكتب العنوان الجديد للبحث:',
+        cover?.title || chat.title || ''
+      )
+
+      if (newTitle === null) return
+
+      const cleanTitle = newTitle.trim()
+
+      if (!cleanTitle) {
+        alert('يرجى كتابة عنوان صحيح.')
+        return
+      }
+
+      if (chat.cover) {
+        chat.cover = { ...chat.cover, title: cleanTitle }
+      }
+
+      chat.messages.forEach(message => {
+        if (message.cover) {
+          message.cover = {
+            ...message.cover,
+            title: cleanTitle
+          }
+        }
+      })
+
+      chat.title = cleanTitle
+      chat.updatedAt = Date.now()
+
+      saveLocal()
+
+      if (currentUser) {
+        const { error } = await supabase
+          .from('conversations')
+          .update({
+            title: chat.title,
+            messages: chat.messages,
+            updated_at: new Date(chat.updatedAt).toISOString()
+          })
+          .eq('id', chat.id)
+          .eq('user_id', currentUser.id)
+
+        if (error) {
+          alert('تعذر حفظ العنوان: ' + error.message)
+          return
+        }
+      }
+
+      renderAll()
+      alert('تم تعديل عنوان البحث بنجاح.')
+    })
+
     const deleteButton = document.createElement('button')
     deleteButton.type = 'button'
     deleteButton.textContent = 'حذف البحث'
 
     deleteButton.addEventListener('click', async () => {
-      const confirmed = confirm(
-        'هل أنت متأكد من حذف هذا البحث نهائياً؟'
-      )
-
-      if (!confirmed) return
+      if (!confirm('هل تريد حذف هذا البحث نهائياً؟')) return
 
       if (currentUser) {
         const { error } = await supabase
@@ -515,10 +575,11 @@ function renderResearchArchive() {
       renderAll()
     })
 
-    item.append(openButton, deleteButton)
+    item.append(openButton, editButton, deleteButton)
     researchArchiveList.appendChild(item)
   })
 }
+
 function renderAll() {
   renderHistory()
   renderMessages()
