@@ -471,14 +471,51 @@ function renderResearchArchive() {
 
     const openButton = document.createElement('button')
     openButton.type = 'button'
-    openButton.textContent = getChatCover(chat)?.title || chat.title || 'بحث بدون عنوان'
+    openButton.textContent =
+      getChatCover(chat)?.title || chat.title || 'بحث بدون عنوان'
 
     openButton.addEventListener('click', () => {
       activeId = chat.id
       renderAll()
     })
 
-    item.appendChild(openButton)
+    const deleteButton = document.createElement('button')
+    deleteButton.type = 'button'
+    deleteButton.textContent = 'حذف البحث'
+
+    deleteButton.addEventListener('click', async () => {
+      const confirmed = confirm(
+        'هل أنت متأكد من حذف هذا البحث نهائياً؟'
+      )
+
+      if (!confirmed) return
+
+      if (currentUser) {
+        const { error } = await supabase
+          .from('conversations')
+          .delete()
+          .eq('id', chat.id)
+          .eq('user_id', currentUser.id)
+
+        if (error) {
+          alert('تعذر حذف البحث: ' + error.message)
+          return
+        }
+      }
+
+      conversations = conversations.filter(
+        item => item.id !== chat.id
+      )
+
+      if (activeId === chat.id) {
+        activeId = conversations[0]?.id || null
+      }
+
+      saveLocal()
+      renderAll()
+    })
+
+    item.append(openButton, deleteButton)
     researchArchiveList.appendChild(item)
   })
 }
