@@ -95,7 +95,11 @@ app.innerHTML = `
       <button id="generate-research" type="button">إنشاء البحث أو التقرير</button>
       <p id="research-message"></p>
     </section>
-
+<section class="research-archive">
+  <h2>📚 بحوثي وتقاريري</h2>
+  <p>أرشيف البحوث والتقارير المحفوظة في حسابك.</p>
+  <div id="research-archive-list"></div>
+</section>
     <section class="chat">
       <div class="chat-header">
         <h2>المحادثة</h2>
@@ -141,6 +145,7 @@ const form = $('#chat-form')
 const sendButton = $('#send-button')
 const newChatButton = $('#new-chat')
 const historyList = $('#history-list')
+const researchArchiveList = $('#research-archive-list')
 const saveMessage = $('#save-message')
 
 const researchType = $('#research-type')
@@ -449,10 +454,38 @@ function renderHistory() {
     historyList.appendChild(row)
   })
 }
+// عرض أرشيف البحوث والتقارير
+function renderResearchArchive() {
+  researchArchiveList.innerHTML = ''
 
+  const researchChats = conversations.filter(chat => getChatCover(chat))
+
+  if (researchChats.length === 0) {
+    researchArchiveList.textContent = 'لا توجد بحوث أو تقارير محفوظة حالياً.'
+    return
+  }
+
+  researchChats.forEach(chat => {
+    const item = document.createElement('div')
+    item.className = 'history-item'
+
+    const openButton = document.createElement('button')
+    openButton.type = 'button'
+    openButton.textContent = getChatCover(chat)?.title || chat.title || 'بحث بدون عنوان'
+
+    openButton.addEventListener('click', () => {
+      activeId = chat.id
+      renderAll()
+    })
+
+    item.appendChild(openButton)
+    researchArchiveList.appendChild(item)
+  })
+}
 function renderAll() {
   renderHistory()
   renderMessages()
+  renderResearchArchive()
 }
 
 // إنشاء عنوان المحادثة من أول سؤال
