@@ -123,12 +123,13 @@ app.innerHTML = `
     </section>
 
   <footer class="site-footer">
-    <nav aria-label="روابط الموقع">
-      <a href="/privacy.html">سياسة الخصوصية</a>
-      <a href="/terms.html">شروط الاستخدام</a>
-      <a href="/about.html">من نحن</a>
-      <a href="/contact.html">اتصل بنا</a>
-    </nav>
+   <nav aria-label="روابط الموقع">
+  <a href="/privacy.html">سياسة الخصوصية</a>
+  <a href="/terms.html">شروط الاستخدام</a>
+  <a href="/about.html">من نحن</a>
+  <a href="/contact.html">اتصل بنا</a>
+  <a href="/delete-account.html">حذف الحساب والبيانات</a>
+</nav> 
     <p>© 2027 مساعد AI - جميع الحقوق محفوظة</p>
   </footer>
 </main>
